@@ -4,7 +4,7 @@ import { isDoneOrder, orderSetKey } from '../utils/orderState'
 import { filterMonitoringGroups, monitoringHourOptions, latestMonitoringHour, urgentOrderCount } from '../utils/monitoringView'
 import { usePicProfile } from '../profiles/ProfileContext'
 import React, { useState, useMemo, lazy, Suspense, useDeferredValue, useEffect, useRef } from 'react'
-import { Plus, FileSpreadsheet, LayoutGrid, Columns, Search, RotateCcw, Palette, Calendar, Trash2, CheckCircle2, Clock3, Flame } from 'lucide-react'
+import { Plus, FileSpreadsheet, LayoutGrid, Columns, Search, RotateCcw, Palette, Calendar, Trash2, CheckCircle2, Clock3, Flame, Activity } from 'lucide-react'
 import { WhatsAppConnection } from './WhatsAppConnection'
 import { AcDetailPanel } from './AcDetailPanel'
 import { AcListItem } from './AcListItem'
@@ -13,6 +13,7 @@ const PasteInputModal = lazy(() => import('./PasteInputModal').then(m => ({ defa
 const ImagePreviewModal = lazy(() => import('./ImagePreviewModal').then(m => ({ default: m.ImagePreviewModal })))
 import { HasilKerjaView } from './HasilKerjaView'
 const SmartMonitoringSheet = lazy(() => import('./SmartMonitoringSheet').then(m => ({ default: m.SmartMonitoringSheet })))
+const SlaRadar = lazy(() => import('./SlaRadar').then(m => ({ default: m.SlaRadar })))
 import { MonitoringTools } from './MonitoringTools'
 import { SheetsConnection } from './SheetsConnection'
 import {
@@ -54,7 +55,7 @@ export function MonitoringWorkspace({
   const isPasteModalOpen = externalPasteOpen !== undefined ? externalPasteOpen : internalPasteOpen
   const setIsPasteModalOpen = externalSetPasteOpen || setInternalPasteOpen
   const { storage } = usePicProfile()
-  const [viewMode, setViewMode] = useState(() => { try { const saved = storage.getItem('sapa_monitoring_view'); return ['split','grid','smart','work'].includes(saved) ? saved : 'split' } catch { return 'split' } })
+  const [viewMode, setViewMode] = useState(() => { try { const saved = storage.getItem('sapa_monitoring_view'); return ['split','grid','smart','radar','work'].includes(saved) ? saved : 'split' } catch { return 'split' } })
   useEffect(() => { try { storage.setItem('sapa_monitoring_view', viewMode) } catch {} }, [viewMode, storage])
   const [selectedAcKey, setSelectedAcKey] = useState(null)
   const [selectedAcIdentity, setSelectedAcIdentity] = useState(null)
@@ -215,6 +216,7 @@ export function MonitoringWorkspace({
             <div className="monitoring-view-toggle" role="group" aria-label="Pilihan tampilan monitoring">
               <button className={['split','grid'].includes(viewMode) ? 'active' : ''} aria-pressed={['split','grid'].includes(viewMode)} onClick={() => setViewMode('split')}><Columns size={14}/>Antrean</button>
               <button className={viewMode === 'smart' ? 'active' : ''} aria-pressed={viewMode === 'smart'} onClick={() => setViewMode('smart')}><FileSpreadsheet size={14}/>Spreadsheet Pintar</button>
+              <button className={viewMode === 'radar' ? 'active' : ''} aria-pressed={viewMode === 'radar'} onClick={() => setViewMode('radar')}><Activity size={14}/>Radar SLA</button>
               <button className={viewMode === 'work' ? 'active' : ''} aria-pressed={viewMode === 'work'} onClick={() => setViewMode('work')}><CheckCircle2 size={14}/>Hasil Kerja</button>
             </div>
           </div>
@@ -248,7 +250,11 @@ export function MonitoringWorkspace({
           {filters.jam === 'LATEST' && <p>Pilihan JAM terbaru mengikuti jam paling akhir yang tersedia saat data diperbarui.</p>}
         </div>}
 
-        {viewMode === 'smart' ? <Suspense fallback={<div className="empty-panel">Memuat Spreadsheet Pintar…</div>}><SmartMonitoringSheet key={`${isLive ? dataConnection?.mode : 'manual'}:${dataConnection?.snapshot?.date || selectedDate}`} rows={sheetRows} connection={isLive ? dataConnection : undefined} date={dataConnection?.snapshot?.date || selectedDate} defaultSource={sheetPreferences?.source || 'ALL'} showToast={showToast}/></Suspense> : viewMode === 'work' ? <HasilKerjaView key={`${isLive ? dataConnection?.mode : 'manual'}:${isLive ? dataConnection?.snapshot?.date || todayDate : selectedDate}`} rows={sheetRows} date={isLive ? dataConnection?.snapshot?.date || todayDate : selectedDate} scope={isLive ? dataConnection?.mode || 'daily' : 'manual'} storage={storage} defaultPic={isLive ? sheetPreferences?.pic : filters.pic} defaultSource={isLive ? sheetPreferences?.source : 'ALL'} showToast={showToast} connection={isLive ? dataConnection : undefined}/> : acGroups.length === 0 ? <div className="empty-panel"><FileSpreadsheet size={30} strokeWidth={1}/><h2>{isLive ? (dataConnection.snapshot ? 'Tidak ada pesanan untuk filter ini' : dataConnection.phase === 'error' ? 'Sumber belum bisa dibaca' : 'Menghubungkan Google Sheets…') : 'Belum ada data'}</h2>{isLive ? <span className="text-xs text-zinc-400">{dataConnection.snapshot ? 'Ubah PIC, sumber, atau status pesanan.' : 'Data manual tetap tersimpan terpisah.'}</span> : <div className="flex gap-2 flex-wrap justify-center"><button className="primary-button" onClick={() => setIsPasteModalOpen(true)}><Plus size={15}/>Input data</button></div>}</div> : filteredAcGroups.length === 0 ? <div className="empty-panel"><Search size={28}/><h2>Tidak ada hasil</h2><span className="text-xs text-zinc-400">{filters.jam !== 'ALL' ? 'Tidak ada pesanan aktif yang cocok dengan JAM ini. Pilih JAM terbaru atau Semua JAM.' : 'Sesuaikan pencarian atau filter.'}</span></div> : viewMode === 'split' ? (
+        {viewMode === 'radar' ? <Suspense fallback={<div className="empty-panel">Memuat Radar SLA…</div>}>
+          <SlaRadar key={`${isLive ? dataConnection.mode : 'manual'}:${dataConnection?.snapshot?.date || selectedDate}`} rows={sheetRows}
+            date={dataConnection?.snapshot?.date || selectedDate} connection={isLive ? dataConnection : undefined}
+            defaultPic={isLive ? sheetPreferences?.pic : 'ALL'} defaultSource={isLive ? sheetPreferences?.source : 'ALL'} showToast={showToast}/>
+        </Suspense> : viewMode === 'smart' ? <Suspense fallback={<div className="empty-panel">Memuat Spreadsheet Pintar…</div>}><SmartMonitoringSheet key={`${isLive ? dataConnection?.mode : 'manual'}:${dataConnection?.snapshot?.date || selectedDate}`} rows={sheetRows} connection={isLive ? dataConnection : undefined} date={dataConnection?.snapshot?.date || selectedDate} defaultSource={sheetPreferences?.source || 'ALL'} showToast={showToast}/></Suspense> : viewMode === 'work' ? <HasilKerjaView key={`${isLive ? dataConnection?.mode : 'manual'}:${isLive ? dataConnection?.snapshot?.date || todayDate : selectedDate}`} rows={sheetRows} date={isLive ? dataConnection?.snapshot?.date || todayDate : selectedDate} scope={isLive ? dataConnection?.mode || 'daily' : 'manual'} storage={storage} defaultPic={isLive ? sheetPreferences?.pic : filters.pic} defaultSource={isLive ? sheetPreferences?.source : 'ALL'} showToast={showToast} connection={isLive ? dataConnection : undefined}/> : acGroups.length === 0 ? <div className="empty-panel"><FileSpreadsheet size={30} strokeWidth={1}/><h2>{isLive ? (dataConnection.snapshot ? 'Tidak ada pesanan untuk filter ini' : dataConnection.phase === 'error' ? 'Sumber belum bisa dibaca' : 'Menghubungkan Google Sheets…') : 'Belum ada data'}</h2>{isLive ? <span className="text-xs text-zinc-400">{dataConnection.snapshot ? 'Ubah PIC, sumber, atau status pesanan.' : 'Data manual tetap tersimpan terpisah.'}</span> : <div className="flex gap-2 flex-wrap justify-center"><button className="primary-button" onClick={() => setIsPasteModalOpen(true)}><Plus size={15}/>Input data</button></div>}</div> : filteredAcGroups.length === 0 ? <div className="empty-panel"><Search size={28}/><h2>Tidak ada hasil</h2><span className="text-xs text-zinc-400">{filters.jam !== 'ALL' ? 'Tidak ada pesanan aktif yang cocok dengan JAM ini. Pilih JAM terbaru atau Semua JAM.' : 'Sesuaikan pencarian atau filter.'}</span></div> : viewMode === 'split' ? (
           <div className="workspace-split">
             <section ref={queueRef} className="queue-panel" aria-label="Antrean AC">
               <div className="queue-heading"><div><span className="queue-eyebrow">PROGRES FOLLOW UP</span><h2>Antrean AC</h2></div><span className="queue-total">{filteredAcGroups.length} AC</span></div>
