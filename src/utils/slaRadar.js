@@ -1,12 +1,13 @@
 import { slaBucket, normalizeMonitoringHour } from './monitoringView.js'
+import { acPhoneIdentity } from './acPhoneOverrides.js'
 import { isDoneOrder } from './orderState.js'
 import { hourRank, smartSheetEntriesAtHour } from './smartSheet.js'
 
 export const SLA_RADAR_STAGES = [
-  { id: '1h', label: '> 1 jam', color: '#a9e4af', x: 240, spread: 38 },
-  { id: '2h', label: '> 2 jam', color: '#f4d275', x: 418, spread: 62 },
-  { id: '6h', label: '> 6 jam', color: '#ffaa68', x: 596, spread: 85 },
-  { id: '12h', label: '> 12 jam', color: '#ff8179', x: 774, spread: 102 },
+  { id: '1h', label: '> 1 jam', color: '#a9e4af', x: 240 },
+  { id: '2h', label: '> 2 jam', color: '#f4d275', x: 418 },
+  { id: '6h', label: '> 6 jam', color: '#ffaa68', x: 596 },
+  { id: '12h', label: '> 12 jam', color: '#ff8179', x: 774 },
 ]
 
 export function getSlaRadarResults(entries, { pic = 'ALL', source = 'ALL', hour = 'ALL', query = '' } = {}) {
@@ -30,6 +31,21 @@ export function getSlaRadarResults(entries, { pic = 'ALL', source = 'ALL', hour 
   }
   matches.sort((a, b) => b.stage - a.stage || hourRank(b.row.jam) - hourRank(a.row.jam) || a.key.localeCompare(b.key))
   return { matches, counts, hours }
+}
+
+// Use the same name + branch identity as Monitoring contact corrections.
+export function groupRadarAc(matches) {
+  const groups = new Map()
+  for (const entry of matches) {
+    const { row } = entry
+    const name = String(row.namaAc || '').trim().replace(/^[-–—]$/, '') || 'AC belum terisi'
+    const key = acPhoneIdentity(name, row.cabang)
+    if (!groups.has(key)) groups.set(key, { key, name, cabang: row.cabang, stage: entry.stage, orders: [] })
+    const group = groups.get(key)
+    group.stage = Math.max(group.stage, entry.stage)
+    group.orders.push(entry)
+  }
+  return [...groups.values()].sort((a, b) => b.stage - a.stage || b.orders.length - a.orders.length || a.name.localeCompare(b.name, 'id'))
 }
 
 export function radarHistory(entry) {
