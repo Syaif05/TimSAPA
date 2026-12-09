@@ -1,9 +1,6 @@
-export const SPREADSHEET_ID = '1MxYuZs7ayhRas9BvmPIP3oCeTGh4fIgtgUFmKAC4FKc'
-export const LINKED_SHEET_DATE = '2026-10-31'
-export const SHEET_SOURCES = [
-  { key: 'REG', gid: '981444386', title: 'REG 31/10' },
-  { key: 'DS', gid: '960401050', title: 'DS 31/10' },
-]
+import { SPREADSHEET_ID } from '../../supabase/functions/pic-profiles/monitoringSource.js'
+export { SPREADSHEET_ID, LINKED_SHEET_DATE, SHEET_SOURCES } from '../../supabase/functions/pic-profiles/monitoringSource.js'
+export const monitoringCacheKey = (mode, date) => `monitoring:${SPREADSHEET_ID}:${mode}:${date}`
 export const spreadsheetLink = gid => `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit#gid=${gid}`
 export function jakartaDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)

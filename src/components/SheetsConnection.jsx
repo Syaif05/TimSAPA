@@ -37,11 +37,11 @@ export function SheetsConnection({ connection, preferences, onPreferencesChange,
         <p className="text-xs">{label} · {statusLabel} · {sourceAccess.connected ? 'Akun pengelola terhubung' : 'Sumber publik'} · {accessLabel}</p>
         {error && <p className="text-xs text-rose-500">{error}</p>}
         <p>REG dan DS diperiksa setiap 30 detik saat halaman terlihat. {sourceAccess.canEdit ? 'Gunakan ikon pensil pada detail AC untuk mengubah Status atau Kendala.' : 'Perubahan spreadsheet belum diaktifkan.'}</p>
-        <label className="block">Tab sumber<select aria-label="Pilihan tab harian" className="clean-select block w-full" value={mode} onChange={e => setMode(e.target.value)}><option value="linked">Dua tab dari tautan (31/10)</option><option value="daily">Ikuti tab hari ini (Asia/Jakarta)</option></select></label>
+        <label className="block">Tab sumber<select aria-label="Pilihan tab harian" className="clean-select block w-full" value={mode} onChange={e => setMode(e.target.value)}><option value="linked">Tab REG/DS 09/12 dari tautan</option><option value="daily">Ikuti tab hari ini (Asia/Jakarta)</option></select></label>
         <label className="block">PIC awal<input className="phone-field w-full" placeholder="Semua PIC" value={preferences.pic === 'ALL' ? '' : preferences.pic} onChange={e => onPreferencesChange(prev => ({ ...prev, pic: e.target.value.trim().toUpperCase() || 'ALL' }))}/></label>
         <p className="text-xs">Status chat disimpan lokal per tanggal dan terpisah dari status pesanan di spreadsheet. Bila sinkronisasi gagal, salinan terakhir ditampilkan dengan waktu pembacaannya.</p>
         {snapshot?.sources.map(s => <p key={s.key} className="text-xs">{s.title}: {s.count.toLocaleString('id-ID')} baris</p>)}
-        {SHEET_SOURCES.map(s => <a key={s.key} href={spreadsheetLink(s.gid)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs underline">Buka sumber {s.key}<ExternalLink size={12}/></a>)}
+        {SHEET_SOURCES.map(s => <a key={s.key} href={spreadsheetLink(snapshot?.sources.find(tab => tab.key === s.key)?.gid || s.gid)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs underline">Buka sumber {s.key}<ExternalLink size={12}/></a>)}
       </InfoButton>
     </div>
     {contactsConnection && !contactsConnection.ready && <div className="contacts-loading" role="status">{contactsConnection.error ? 'Kontak belum siap; periksa ikon kontak.' : compact ? 'Memuat kontak…' : 'Memuat kontak dari Supabase…'}</div>}

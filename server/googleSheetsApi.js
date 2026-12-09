@@ -3,7 +3,7 @@ import { withSheetWriteLock } from './sheetWriteLock.js'
 import { createFollowUpSync, followUpColumns } from './followUpSync.js'
 import { createHash } from 'node:crypto'
 import { parseMonitoringValues } from '../src/utils/sheetsParser.js'
-import { CONTACTS_SOURCE, dailySheetTitle, findDailySheet, jakartaDate, LINKED_SHEET_DATE, SHEET_SOURCES, SPREADSHEET_ID } from '../src/utils/sheetsConfig.js'
+import { CONTACTS_SOURCE, dailySheetTitle, findDailySheet, jakartaDate, LINKED_SHEET_DATE, monitoringCacheKey, SHEET_SOURCES, SPREADSHEET_ID } from '../src/utils/sheetsConfig.js'
 import { parseContactRows } from './contactRows.js'
 import { httpError } from './googleOAuth.js'
 import { queryPath } from './cloudDatabase.js'
@@ -46,7 +46,7 @@ export function createGoogleSheetsApi({ database, googleRequest, now = () => Dat
     if (!['linked', 'daily'].includes(mode)) throw httpError(400, 'Mode sumber tidak valid.')
     const sourceDate = mode === 'linked' ? LINKED_SHEET_DATE : date || jakartaDate()
     dailySheetTitle('REG', sourceDate)
-    return cached(`monitoring:${mode}:${sourceDate}`, 30000, async () => {
+    return cached(monitoringCacheKey(mode, sourceDate), 30000, async () => {
       const metadata = await googleRequest(SPREADSHEET_ID, '?fields=sheets(properties(sheetId,title))')
       const tabs = SHEET_SOURCES.map(source => {
         const title = mode === 'linked' ? null : dailySheetTitle(source.key, sourceDate)
@@ -62,7 +62,7 @@ export function createGoogleSheetsApi({ database, googleRequest, now = () => Dat
       if (data.valueRanges?.length !== tabs.length) throw httpError(502, 'Respons Sheets API belum lengkap.')
       const sources = tabs.map((tab, index) => ({ ...tab, rows: parseMonitoringValues(data.valueRanges[index].values || [], tab.key).map(row => ({ ...row, sheetDate: sourceDate, sheetMode: mode, sheetTitle: tab.title })) }))
       const rows = sources.flatMap(s => s.rows)
-      return { mode, date: sourceDate, fetchedAt: new Date(now()).toISOString(), revision: hash(rows), sources: sources.map(({ rows: sourceRows, ...s }) => ({ ...s, count: sourceRows.length })), rows, transport: 'google-api' }
+      return { mode, date: sourceDate, fetchedAt: new Date(now()).toISOString(), revision: hash([SPREADSHEET_ID, rows]), sources: sources.map(({ rows: sourceRows, ...s }) => ({ ...s, count: sourceRows.length })), rows, transport: 'google-api' }
     }, force)
   }
   async function contacts() {
@@ -121,7 +121,7 @@ export function createGoogleSheetsApi({ database, googleRequest, now = () => Dat
     // Google has no atomic compare-and-swap for cells; expected values are a preflight check.
     // A timeout after sending a write can have an uncertain outcome: do not auto-retry writes.
     memory.clear()
-    const cacheKey = `monitoring:${mode}:${fresh.date}`
+    const cacheKey = monitoringCacheKey(mode, fresh.date)
     await database(queryPath('sapa_source_cache', { cache_key: `eq.${cacheKey}` }), { method: 'DELETE' })
     await database(queryPath('sapa_sheet_audit', { id: `eq.${audit.id}` }), { method: 'PATCH', body: { outcome: 'completed' } })
     return { saved: true }
@@ -129,7 +129,7 @@ export function createGoogleSheetsApi({ database, googleRequest, now = () => Dat
   const updateOrder = (body, actor) => withSheetWriteLock(database, now, markUncertain => updateOrderUnlocked(body, actor, markUncertain))
   const carryForward = createFollowUpSync({ monitoring, googleRequest, database, now, invalidate: async (mode, date) => {
     memory.clear()
-    await database(queryPath('sapa_source_cache', { cache_key: `eq.monitoring:${mode}:${date}` }), { method: 'DELETE' })
+    await database(queryPath('sapa_source_cache', { cache_key: `eq.${monitoringCacheKey(mode, date)}` }), { method: 'DELETE' })
   } })
   return { monitoring, contacts, importContacts, updateOrder, carryForward }
 }

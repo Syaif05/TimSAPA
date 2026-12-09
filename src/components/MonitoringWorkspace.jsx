@@ -1,3 +1,4 @@
+import { LINKED_SHEET_DATE } from '../utils/sheetsConfig'
 import { acPhoneIdentity } from '../utils/acPhoneOverrides'
 import { OrderProgress } from './OrderProgress'
 import { isDoneOrder, orderSetKey } from '../utils/orderState'
@@ -208,7 +209,7 @@ export function MonitoringWorkspace({
         <div className="workspace-toolbar">
           <div className="workspace-date-views">
             <div className="flex items-center gap-2 min-w-0"><Calendar size={16} className="text-zinc-400 shrink-0" />
-            {isLive ? <span className="text-xs text-zinc-500">{dataConnection.snapshot?.date || (dataConnection.mode === 'daily' ? todayDate : '2026-10-31')} · DS + REG</span> : <>
+            {isLive ? <span className="text-xs text-zinc-500">{dataConnection.snapshot?.date || (dataConnection.mode === 'daily' ? todayDate : LINKED_SHEET_DATE)} · DS + REG</span> : <>
             <select className="clean-select date-select" aria-label="Tanggal monitoring" value={selectedDate} onChange={e => onSelectDate(e.target.value)}>
               {Array.from(new Set([todayDate, yesterdayDate, ...savedDates, selectedDate])).filter(Boolean).sort().reverse().map(d => <option key={d} value={d}>{d === todayDate ? 'Hari ini' : d === yesterdayDate ? 'Kemarin' : formatDateDisplay(d)}</option>)}
             </select>

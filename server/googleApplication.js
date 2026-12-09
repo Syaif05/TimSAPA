@@ -1,3 +1,5 @@
+import { createProfileHandler } from '../supabase/functions/pic-profiles/handler.js'
+import { PUBLIC_KEY } from '../supabase/functions/pic-profiles/publicKey.js'
 import { createAcPhoneOverrides } from './acPhoneOverrides.js'
 import { cleanActivity, activityRange } from './activity.js'
 import { createTarikUpdater } from './tarikUpdate.js'
@@ -5,7 +7,7 @@ import { cleanReportDesign } from '../src/utils/reportDesign.js'
 import { createGoogleOAuth, tokenCipher, randomToken, digest, httpError, normalizeEmail, SHEETS_SCOPE } from './googleOAuth.js'
 import { createCloudDatabase, queryPath } from './cloudDatabase.js'
 import { createGoogleSheetsApi } from './googleSheetsApi.js'
-import { SPREADSHEET_ID, CONTACTS_SOURCE } from '../src/utils/sheetsConfig.js'
+import { SPREADSHEET_ID, CONTACTS_SOURCE, jakartaDate } from '../src/utils/sheetsConfig.js'
 import { createContactsReader } from './contactsData.js'
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } })
 const cookies = request => Object.fromEntries((request.headers.get('cookie') || '').split(';').map(p => { const i = p.indexOf('='); return i < 0 ? [] : [p.slice(0, i).trim(), p.slice(i + 1)] }).filter(p => p.length))
@@ -109,6 +111,11 @@ export function createGoogleApplication({ env = process.env, fetchImpl = fetch, 
     return data
   }
   const sheets = createGoogleSheetsApi({ database, googleRequest, now, contactsSource: async () => { const settings = await sourceSettings(); return settings.contacts_spreadsheet_id ? { id: settings.contacts_spreadsheet_id, sheet: settings.contacts_sheet } : CONTACTS_SOURCE } })
+  const registerPic = createProfileHandler({ database, publicKey: PUBLIC_KEY, roster: async () => {
+    const snapshot = await sheets.monitoring({ date: jakartaDate(new Date(now())) })
+    if (snapshot.stale) throw httpError(503, 'Daftar PIC hari ini belum dapat diperiksa.')
+    return snapshot.rows.map(row => String(row.pic || '').trim().replace(/\s+/g, ' ').toUpperCase())
+  } })
   const acPhones = createAcPhoneOverrides({ database, now })
   const updateTarik = createTarikUpdater({ database, googleRequest, now })
   async function begin(request, purpose) {
@@ -150,6 +157,12 @@ export function createGoogleApplication({ env = process.env, fetchImpl = fetch, 
     async handle(request) {
       const url = new URL(request.url); const path = url.pathname
       try {
+        if (path === '/api/session' && url.searchParams.get('mode') === 'pic-profile') {
+          if (request.method !== 'POST') return json({ error: 'Metode tidak tersedia.' }, 405)
+          requireConfig()
+          sameOrigin(request)
+          return await registerPic(request)
+        }
         if (path === '/api/session' && request.method === 'GET') {
           if (!enabled || missing().length) return json({ enabled, configured: !missing().length, admin: false, connected: false, canEdit: false, missing: missing() })
           requireConfig()

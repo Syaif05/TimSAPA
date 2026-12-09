@@ -8,7 +8,8 @@ import { createCloudDatabase } from '../server/cloudDatabase.js'
 import { createApplicationApi } from '../server/applicationApi.js'
 import { parseMonitoringValues } from '../src/utils/sheetsParser.js'
 import { createRosterReader } from '../supabase/functions/pic-profiles/handler.js'
-import { CONTACTS_SOURCE } from '../src/utils/sheetsConfig.js'
+import { PUBLIC_KEY } from '../supabase/functions/pic-profiles/publicKey.js'
+import { CONTACTS_SOURCE, SPREADSHEET_ID } from '../src/utils/sheetsConfig.js'
 
 const time = Date.parse('2026-11-01T04:00:00Z')
 const env = { SAPA_GOOGLE_ENABLED: 'true', APP_ORIGIN: 'https://sapa.example', GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-only', SAPA_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), SAPA_SUPER_ADMIN_EMAILS: 'admin@example.com', SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_ROLE_KEY: 'test-only-server' }
@@ -379,6 +380,26 @@ const fakeSheetsResponse = url => Response.json(url.includes('?fields=')
   : url.includes('/values:batchGet') ? {valueRanges:[{values:[header,cells]},{values:[header,cells]}]}
   : {values:[url.includes('valueRenderOption=FORMULA') ? cells : header]})
 
+test('new PIC registration verifies the current workbook and ignores the previous workbook cache', async () => {
+  const { app, database } = appFixture({}, { fetchImpl: async url => {
+    assert.ok(url.startsWith(`https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}`))
+    return fakeSheetsResponse(url)
+  } })
+  seedGoogleConnection(database, { access_token: 'valid-test-token', access_until: time + 3600000 })
+  database.tables.set('sapa_pic_profiles', [])
+  database.tables.set('sapa_source_cache', [{
+    cache_key: 'monitoring:daily:2026-11-01',
+    snapshot: { rows: [{ pic: 'OLD PIC' }] },
+    expires_at: new Date(time + 3600000).toISOString(),
+  }])
+  const register = name => app.handle(new Request(req(`/api/session?mode=pic-profile&name=${encodeURIComponent(name)}`, { method: 'POST', body: {} }), {
+    headers: { Origin: env.APP_ORIGIN, 'Content-Type': 'application/json', apikey: PUBLIC_KEY },
+  }))
+  assert.equal((await register('OLD PIC')).status, 422)
+  const response = await register('PIC TEST')
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).name, 'PIC TEST')
+})
 test('overnight refresh is coalesced, encrypted and reused across cold server instances; rotated refresh token survives', async () => {
   let clock = time, refreshes = 0
   const {app,database,oauth} = appFixture({refresh:async token => {

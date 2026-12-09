@@ -1,3 +1,4 @@
+import { SHEET_SOURCES } from '../src/utils/sheetsConfig.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseMonitoringSheet, filterSheetRows } from '../src/utils/sheetsParser.js'
@@ -62,7 +63,7 @@ test('read-only requests use fixed workbook, cache and coalesce, then refresh af
 test('one failed source rejects the whole new snapshot and can recover', async () => {
   let fail = true
   const read = createSheetsReader(async url => {
-    if (new URL(url).searchParams.get('gid') === '960401050' && fail) throw new Error('Network offline')
+    if (new URL(url).searchParams.get('gid') === SHEET_SOURCES.find(source => source.key === 'DS').gid && fail) throw new Error('Network offline')
     return response(csv)
   })
   await assert.rejects(read(), /offline/)

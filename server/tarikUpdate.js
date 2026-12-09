@@ -1,6 +1,6 @@
 import { randomUUID, randomInt } from 'node:crypto'
 import { TARIK_COLUMNS } from '../src/utils/tarikData.js'
-import { dailySheetTitle, findDailySheet, jakartaDate, SPREADSHEET_ID } from '../src/utils/sheetsConfig.js'
+import { dailySheetTitle, findDailySheet, jakartaDate, monitoringCacheKey, SPREADSHEET_ID } from '../src/utils/sheetsConfig.js'
 import { parseMonitoringValues } from '../src/utils/sheetsParser.js'
 import { httpError } from './googleOAuth.js'
 import { queryPath } from './cloudDatabase.js'
@@ -69,7 +69,7 @@ export function createTarikUpdater({database,googleRequest,now=()=>Date.now()}) 
    await googleRequest(SPREADSHEET_ID,':batchUpdate',{method:'POST',body:{requests}})
    await database(queryPath('sapa_sheet_audit',{id:`eq.${audit.id}`}),{method:'PATCH',body:{outcome:'completed'}}).catch(()=>{})
    uncertain=false
-   await database(queryPath('sapa_source_cache',{cache_key:`eq.monitoring:daily:${date}`}),{method:'DELETE'}).catch(()=>{})
+   await database(queryPath('sapa_source_cache',{cache_key:`eq.${monitoringCacheKey('daily', date)}`}),{method:'DELETE'}).catch(()=>{})
    return {inserted:safe.length,ignored:0,source,date,sheet:tab.title,createdSheets}
   } catch(error) { if(uncertain)throw httpError(409,'Status update belum dapat dipastikan. Periksa isi spreadsheet; jangan kirim ulang sebelum hasil dipastikan. Update dikunci sementara.');throw error }
   finally {if(!uncertain)await database(queryPath('sapa_source_cache',{cache_key:`eq.${lockKey}`,'snapshot->>token':`eq.${token}`}),{method:'DELETE'}).catch(()=>{})}

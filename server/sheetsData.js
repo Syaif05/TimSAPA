@@ -17,8 +17,8 @@ export function createSheetsReader(fetchImpl = fetch, now = () => Date.now()) {
         const title = mode === 'linked' ? source.title : dailySheetTitle(source.key, sourceDate)
         const url = new URL(`https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/${mode === 'linked' ? 'export' : 'gviz/tq'}`)
         if (mode === 'linked') { url.searchParams.set('format', 'csv'); url.searchParams.set('gid', source.gid) }
-        else { url.searchParams.set('tqx', 'out:csv'); url.searchParams.set('sheet', title); url.searchParams.set('headers', '0') }
-        url.searchParams.set('range', 'A:V')
+        else { url.searchParams.set('tqx', 'out:csv'); url.searchParams.set('sheet', title); url.searchParams.set('headers', '1') }
+        url.searchParams.set('range', mode === 'linked' ? 'A:V' : 'A2:V')
         const response = await fetchImpl(url, { method: 'GET', credentials: 'omit', signal: AbortSignal.timeout(25000), headers: { 'Cache-Control': 'no-cache' } })
         if (!response.ok || response.url?.includes('accounts.google.com')) throw new Error(`${title}: akses baca gagal (${response.status}).`)
         if (!response.headers.get('content-type')?.includes('text/csv')) throw new Error(`${title}: Google tidak mengirim CSV. Periksa akses atau nama tab.`)

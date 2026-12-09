@@ -1,3 +1,4 @@
+import { SPREADSHEET_ID } from './monitoringSource.js'
 import { validTemplateKey, templateLibraryError } from './templateRules.js'
 const KEYS = new Set(['templates', 'activeTemplateKey', 'tableSettings', 'statuses', 'darkMode', 'podTemplate', 'podDelay', 'podUseSameTab', 'podSoundEnabled'])
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' }
@@ -41,8 +42,8 @@ export function createRosterReader(fetchImpl = fetch, now = () => new Date()) {
     if (cached?.date === date && Date.now() - cached.time < 60000) return cached.names
     if (pending) return pending
     pending = Promise.all(['REG', 'DS'].map(async source => {
-      const url = new URL('https://docs.google.com/spreadsheets/d/1MxYuZs7ayhRas9BvmPIP3oCeTGh4fIgtgUFmKAC4FKc/gviz/tq')
-      url.search = new URLSearchParams({ tqx: 'out:csv', sheet: `${source} ${date}`, headers: '0', range: 'A:V' }).toString()
+      const url = new URL(`https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq`)
+      url.search = new URLSearchParams({ tqx: 'out:csv', sheet: `${source} ${date}`, headers: '1', range: 'A2:V' }).toString()
       const response = await fetchImpl(url, { signal: AbortSignal.timeout(25000) })
       if (!response.ok || !response.headers.get('content-type')?.includes('text/csv')) throw new Error('Daftar PIC dari spreadsheet belum dapat dibaca.')
       const rows = csvRows(await response.text())
